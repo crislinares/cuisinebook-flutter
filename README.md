@@ -11,7 +11,7 @@ Diseño moderno gris mate, sin naranja:
 - `--color-5: #0F0F0F` texto
 - Acentos gris mate grafito, botones pill, tarjetas blancas con bordes finos y sombras suaves.
 
-> Este proyecto se escribió a mano sin Flutter SDK en la máquina donde se generó, por lo que **no se compiló un APK ahí**. El código está listo para compilar en tu computadora o en GitHub Actions. Los datos semilla viven en memoria: al cerrar la app se reinician. No se inventan precios: los insumos sin precio quedan en `$0`.
+> **Datos reales del espacio CuisineBook de Muse**, exportados el **2026-12-12** y guardados en `assets/data.json`: **648 recetas** (agrupadas por receta + código + colección), **1,936 insumos**, **3,794 renglones de escandallo** y **7 eventos**. La app carga ese archivo al iniciar con `rootBundle`. En esta versión las ediciones (precios, stock, compras, favoritas) viven **en memoria**: al cerrar la app se reinician a los datos exportados. No se inventan precios: el costo de receta cruza el precio del insumo por nombre exacto y, sin precio o sin coincidencia exacta, queda en `$0` sin etiqueta. Este proyecto se escribió sin Flutter SDK en la máquina donde se generó, por lo que **no se compiló un APK ahí**; está listo para compilar en tu computadora o en GitHub Actions.
 
 ## Requisitos
 
@@ -84,17 +84,17 @@ Ya viene incluido `.github/workflows/build-apk.yml`.
 5. Cuando termine en verde, entra a la ejecución y descarga el artefacto **CuisineBook-APK**.
 6. Descomprime el artefacto e instala `app-release.apk` en tu Android.
 
-El workflow genera `android/` con `flutter create --platforms=android .`, corre `flutter pub get` y compila `flutter build apk --release`.
+El workflow genera `android/` con `flutter create --platforms=android .` respaldando/restaurando `lib/main.dart` y `pubspec.yaml` (que declara `assets/data.json`), corre `flutter pub get` y compila `flutter build apk --release`. La carpeta `assets/` no se pisa.
 
 ## Funciones incluidas
 
-- **Dashboard:** KPIs de insumos, recetas, stock bajo, compras y eventos; gráfica de barras de recetas más caras; alertas.
-- **Insumos:** buscador, filtro `$0`, nuevo insumo, editar insumo con formulario. Al ajustar un precio, el costo de las recetas que usan ese insumo se actualiza automáticamente.
-- **Recetas:** buscador, favoritas, ficha técnica, calculadora de escalado por personas, **Usar receta** agrega los ingredientes escalados a Compras, **Buscar receta** con búsqueda local de ejemplo (sin inventar precios ni gramajes).
+- **Dashboard:** KPIs reales de recetas, insumos, insumos `$0`, eventos, stock bajo y compras; gráfica de barras de recetas más caras.
+- **Insumos:** los 1,936 insumos reales con buscador, filtro `$0` sin etiqueta, con precio y stock bajo; editar insumo con formulario. Al ajustar un precio, el costo de las recetas que usan ese insumo se recalcula automáticamente.
+- **Recetas:** las 648 recetas reales agrupadas desde el escandallo, buscador, filtro por colección, favoritas, ficha con escandallo y costo por nombre exacto, calculadora de escalado por personas y **Usar receta** agrega los ingredientes escalados a Compras.
 - **Compras:** lista con marcar comprado y quitar comprados.
 - **Inventario:** stock, stock mínimo, alerta de stock bajo y ajuste rápido +/-.
-- **Eventos:** lista y nuevo evento con fecha, pax y lugar.
-- **Reportes / Configuración:** valor de inventario, insumos en `$0`, costo por receta y campos de negocio/redes.
+- **Eventos:** los 7 eventos reales con fecha, cliente, pax y estado.
+- **Reportes:** resumen real, recetas por colección, insumos `$0` y valor de inventario.
 - Nombres en formato oración, botón **Atrás / Regresar**, navegación inferior en celular y lateral en tablet/computadora.
 
 ## Estructura
@@ -104,6 +104,8 @@ cuisinebook-flutter/
   pubspec.yaml
   analysis_options.yaml
   README.md
+  assets/
+    data.json
   lib/
     main.dart
   .github/
