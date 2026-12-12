@@ -1,103 +1,204 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
-// CuisineBook - Flutter
-// Diseño moderno gris mate, sin naranja.
-// --color-1 #FFFFFF | --color-2 #F2F2F2 | --color-3 #C4C4C4
-// --color-4 #333333 | --color-5 #0F0F0F
-const Color kColor1 = Color(0xFFFFFFFF);
-const Color kColor2 = Color(0xFFF2F2F2);
-const Color kColor3 = Color(0xFFC4C4C4);
-const Color kColor4 = Color(0xFF333333);
-const Color kColor5 = Color(0xFF0F0F0F);
-const Color kGrafito = Color(0xFF454545);
+// CuisineBook Flutter — datos reales del espacio CuisineBook de Muse.
+// Paleta gris mate moderna, sin naranja:
+// --color-1 #FFFFFF, --color-2 #F2F2F2, --color-3 #C4C4C4,
+// --color-4 #333333, --color-5 #0F0F0F.
+const Color c1 = Color(0xFFFFFFFF);
+const Color c2 = Color(0xFFF2F2F2);
+const Color c3 = Color(0xFFC4C4C4);
+const Color c4 = Color(0xFF333333);
+const Color c5 = Color(0xFF0F0F0F);
 
-void main() {
-  runApp(const CuisineBookApp());
+void main() => runApp(const CuisineBookApp());
+
+double asDouble(Object? v) {
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v.replaceAll(',', '.')) ?? 0;
+  return 0;
 }
 
-String formatoOracion(String texto) {
-  final t = texto.trim();
-  if (t.isEmpty) return t;
-  // Preserva códigos SUB-G y NV en mayúsculas.
-  if (t.startsWith('SUB-G') || t.startsWith('NV-')) return t;
-  final bajo = t.toLowerCase();
-  return bajo[0].toUpperCase() + bajo.substring(1);
+int asInt(Object? v) {
+  if (v is num) return v.toInt();
+  if (v is String) return int.tryParse(v) ?? 0;
+  return 0;
 }
 
-String dinero(double v) => '\$${v.toStringAsFixed(2)}';
+String asText(Object? v) => v == null ? '' : v.toString();
+String money(double v) => '\$${v.toStringAsFixed(2)}';
+
+String qtyText(double v) {
+  if (v == v.roundToDouble()) return v.toInt().toString();
+  var s = v.toStringAsFixed(3);
+  while (s.endsWith('0')) {
+    s = s.substring(0, s.length - 1);
+  }
+  if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+  return s;
+}
 
 class Insumo {
   Insumo({
-    required this.id,
-    required this.nombre,
-    required this.unidad,
-    required this.precio,
-    required this.proveedor,
+    required this.name,
+    required this.unit,
+    required this.price,
+    required this.supplier,
+    required this.category,
+    required this.brand,
     required this.stock,
-    required this.stockMinimo,
-    this.categoria = 'General',
+    required this.minStock,
+    required this.origin,
   });
-
-  final String id;
-  String nombre;
-  String unidad;
-  double precio;
-  String proveedor;
+  String name;
+  String unit;
+  double price;
+  String supplier;
+  String category;
+  String brand;
   double stock;
-  double stockMinimo;
-  String categoria;
+  double minStock;
+  String origin;
+  bool get lowStock => minStock > 0 && stock <= minStock;
+  factory Insumo.fromJson(Map<String, dynamic> j) => Insumo(
+        name: asText(j['name']),
+        unit: asText(j['unit']),
+        price: asDouble(j['price']),
+        supplier: asText(j['supplier']),
+        category: asText(j['category']),
+        brand: asText(j['brand']),
+        stock: asDouble(j['stock']),
+        minStock: asDouble(j['minStock']),
+        origin: asText(j['origin']),
+      );
 }
 
-class IngredienteReceta {
-  IngredienteReceta({required this.insumoId, required this.cantidad});
-  final String insumoId;
-  double cantidad;
+class RecipeItem {
+  const RecipeItem({required this.insumo, required this.qty, required this.unit});
+  final String insumo;
+  final double qty;
+  final String unit;
 }
 
-class Receta {
-  Receta({
-    required this.id,
-    required this.nombre,
-    required this.categoria,
-    required this.ingredientes,
-    this.preparacion = '',
-    this.favorita = false,
+class Recipe {
+  Recipe({
+    required this.name,
+    required this.code,
+    required this.collection,
+    required this.items,
   });
-
-  final String id;
-  String nombre;
-  String categoria;
-  List<IngredienteReceta> ingredientes;
-  String preparacion;
-  bool favorita;
+  final String name;
+  final String code;
+  final String collection;
+  final List<RecipeItem> items;
+  bool favorite = false;
+  double cost(Map<String, double> prices) {
+    var total = 0.0;
+    for (final item in items) {
+      total += item.qty * (prices[item.insumo] ?? 0);
+    }
+    return total;
+  }
 }
 
-class CompraItem {
-  CompraItem({
-    required this.nombre,
-    required this.cantidad,
-    required this.unidad,
-    this.comprado = false,
-  });
-
-  String nombre;
-  double cantidad;
-  String unidad;
-  bool comprado;
-}
-
-class Evento {
-  Evento({
-    required this.nombre,
-    required this.fecha,
+class EventItem {
+  const EventItem({
+    required this.name,
+    required this.client,
+    required this.date,
     required this.pax,
-    required this.lugar,
+    required this.status,
   });
+  final String name;
+  final String client;
+  final String date;
+  final int pax;
+  final String status;
+  factory EventItem.fromJson(Map<String, dynamic> j) => EventItem(
+        name: asText(j['name']),
+        client: asText(j['client']),
+        date: asText(j['date']),
+        pax: asInt(j['pax']),
+        status: asText(j['status']),
+      );
+}
 
-  String nombre;
-  String fecha;
-  int pax;
-  String lugar;
+class ShoppingItem {
+  ShoppingItem({required this.name, required this.qty, required this.unit});
+  final String name;
+  double qty;
+  final String unit;
+  bool done = false;
+}
+
+class AppData {
+  const AppData({
+    required this.insumos,
+    required this.recipes,
+    required this.events,
+    required this.rowCount,
+  });
+  final List<Insumo> insumos;
+  final List<Recipe> recipes;
+  final List<EventItem> events;
+  final int rowCount;
+}
+
+Future<AppData> loadAppData() async {
+  final raw = await rootBundle.loadString('assets/data.json');
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map<String, dynamic>) {
+    throw const FormatException('assets/data.json no es un objeto JSON válido');
+  }
+  final data = decoded['data'] is Map<String, dynamic>
+      ? decoded['data'] as Map<String, dynamic>
+      : decoded;
+  final insumos = <Insumo>[];
+  final rawInsumos = data['insumos'];
+  if (rawInsumos is List) {
+    for (final entry in rawInsumos) {
+      if (entry is Map<String, dynamic>) insumos.add(Insumo.fromJson(entry));
+    }
+  }
+  final grouped = <String, Recipe>{};
+  var rowCount = 0;
+  final rawRows = data['recipeRows'];
+  if (rawRows is List) {
+    for (final entry in rawRows) {
+      if (entry is! Map<String, dynamic>) continue;
+      rowCount++;
+      final name = asText(entry['recipe']);
+      final code = asText(entry['code']);
+      final collection = asText(entry['collection']);
+      final key = '$name\u0000$code\u0000$collection';
+      final recipe = grouped.putIfAbsent(
+        key,
+        () => Recipe(name: name, code: code, collection: collection, items: <RecipeItem>[]),
+      );
+      recipe.items.add(RecipeItem(
+        insumo: asText(entry['insumo']),
+        qty: asDouble(entry['qty']),
+        unit: asText(entry['unit']),
+      ));
+    }
+  }
+  final recipes = grouped.values.toList()
+    ..sort((a, b) {
+      final byCollection = a.collection.compareTo(b.collection);
+      if (byCollection != 0) return byCollection;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+  final events = <EventItem>[];
+  final rawEvents = data['events'];
+  if (rawEvents is List) {
+    for (final entry in rawEvents) {
+      if (entry is Map<String, dynamic>) events.add(EventItem.fromJson(entry));
+    }
+  }
+  events.sort((a, b) => a.date.compareTo(b.date));
+  return AppData(insumos: insumos, recipes: recipes, events: events, rowCount: rowCount);
 }
 
 class CuisineBookApp extends StatelessWidget {
@@ -105,933 +206,963 @@ class CuisineBookApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: c4,
+      brightness: Brightness.light,
+      primary: c5,
+      onPrimary: c1,
+      surface: c1,
+      onSurface: c5,
+    );
     return MaterialApp(
       title: 'CuisineBook',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: kColor2,
-        colorScheme: const ColorScheme.light(
-          primary: kColor5,
-          onPrimary: kColor1,
-          secondary: kGrafito,
-          surface: kColor1,
-          onSurface: kColor5,
-          outline: kColor3,
-        ),
+        colorScheme: scheme,
+        scaffoldBackgroundColor: c2,
         appBarTheme: const AppBarTheme(
-          backgroundColor: kColor1,
-          foregroundColor: kColor5,
+          backgroundColor: c2,
+          foregroundColor: c5,
           elevation: 0,
           centerTitle: false,
-          titleTextStyle: TextStyle(
-            color: kColor5,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-          ),
+          titleTextStyle: TextStyle(color: c5, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5),
         ),
         cardTheme: CardThemeData(
-          color: kColor1,
+          color: c1,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: kColor3, width: 0.7),
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            backgroundColor: kGrafito,
-            foregroundColor: kColor1,
-            shape: const StadiumBorder(),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: kColor5,
-            side: const BorderSide(color: kColor3),
-            shape: const StadiumBorder(),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: c3, width: 0.7),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: kColor1,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: kColor3),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: kColor3),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: kGrafito, width: 1.4),
-          ),
+          fillColor: c1,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: c3)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: c3)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: c4, width: 1.4)),
         ),
         chipTheme: ChipThemeData(
-          shape: const StadiumBorder(side: BorderSide(color: kColor3)),
-          backgroundColor: kColor1,
-          selectedColor: kColor5,
-          labelStyle: const TextStyle(color: kColor5),
-          secondaryLabelStyle: const TextStyle(color: kColor1),
+          backgroundColor: c1,
+          selectedColor: c5,
+          side: const BorderSide(color: c3),
+          labelStyle: const TextStyle(color: c5),
+          secondaryLabelStyle: const TextStyle(color: c1),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: c5,
+            foregroundColor: c1,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: c5,
+            side: const BorderSide(color: c3),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: c1,
+          indicatorColor: c5,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              color: states.contains(WidgetState.selected) ? c5 : c4,
+              fontSize: 11,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(color: states.contains(WidgetState.selected) ? c1 : c4),
+          ),
+        ),
+        navigationRailTheme: const NavigationRailThemeData(
+          backgroundColor: c1,
+          indicatorColor: c5,
+          selectedIconTheme: IconThemeData(color: c1),
+          unselectedIconTheme: IconThemeData(color: c4),
+          selectedLabelTextStyle: TextStyle(color: c5, fontWeight: FontWeight.w700),
+          unselectedLabelTextStyle: TextStyle(color: c4),
         ),
       ),
-      home: const InicioPage(),
+      home: const HomePage(),
     );
   }
 }
 
-class InicioPage extends StatefulWidget {
-  const InicioPage({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  AppData? _data;
+  Object? _error;
+  int _index = 0;
+  final List<ShoppingItem> _shopping = <ShoppingItem>[];
+  String _insumoQuery = '';
+  String _insumoFilter = 'Todos';
+  String _recipeQuery = '';
+  String _recipeCollection = 'Todas';
+  String _inventoryQuery = '';
+
+  static const List<String> _titles = <String>[
+    'Dashboard', 'Insumos', 'Recetas', 'Compras', 'Inventario', 'Eventos', 'Reportes',
+  ];
+  static const List<(String, IconData, IconData)> _destinations = <(String, IconData, IconData)>[
+    ('Inicio', Icons.dashboard_outlined, Icons.dashboard),
+    ('Insumos', Icons.inventory_2_outlined, Icons.inventory_2),
+    ('Recetas', Icons.menu_book_outlined, Icons.menu_book),
+    ('Compras', Icons.shopping_cart_outlined, Icons.shopping_cart),
+    ('Inventario', Icons.warehouse_outlined, Icons.warehouse),
+    ('Eventos', Icons.event_outlined, Icons.event),
+    ('Reportes', Icons.bar_chart_outlined, Icons.bar_chart),
+  ];
 
   @override
-  State<InicioPage> createState() => _InicioPageState();
-}
-
-class _InicioPageState extends State<InicioPage> {
-  int seccion = 0;
-  String buscarInsumo = '';
-  String buscarReceta = '';
-  bool soloCero = false;
-
-  final List<Insumo> insumos = [
-    Insumo(id: 'i1', nombre: 'Aceite de olivo', unidad: 'litro', precio: 145, proveedor: 'Grupo Paola', stock: 8, stockMinimo: 3, categoria: 'Aceites'),
-    Insumo(id: 'i2', nombre: 'Huevos', unidad: 'pieza', precio: 3.5, proveedor: 'Grupo Paola', stock: 60, stockMinimo: 24, categoria: 'Proteínas'),
-    Insumo(id: 'i3', nombre: 'Jitomate', unidad: 'kg', precio: 38, proveedor: 'Grupo Paola', stock: 12, stockMinimo: 5, categoria: 'Verduras'),
-    Insumo(id: 'i4', nombre: 'Tortilla de maíz', unidad: 'kg', precio: 24, proveedor: 'Grupo Paola', stock: 4, stockMinimo: 5, categoria: 'Tortillas'),
-    Insumo(id: 'i5', nombre: 'Queso mascarpone', unidad: 'kg', precio: 0, proveedor: '', stock: 0, stockMinimo: 1, categoria: 'Lácteos'),
-    Insumo(id: 'i6', nombre: 'Café espresso', unidad: 'kg', precio: 0, proveedor: '', stock: 1, stockMinimo: 1, categoria: 'Despensa'),
-  ];
-
-  final List<Receta> recetas = [
-    Receta(
-      id: 'r1',
-      nombre: 'Huevos rancheros',
-      categoria: 'Desayunos',
-      preparacion: 'Freír tortillas, montar huevos estrellados y bañar con salsa de jitomate.',
-      ingredientes: [
-        IngredienteReceta(insumoId: 'i2', cantidad: 2),
-        IngredienteReceta(insumoId: 'i4', cantidad: 0.08),
-        IngredienteReceta(insumoId: 'i3', cantidad: 0.15),
-        IngredienteReceta(insumoId: 'i1', cantidad: 0.02),
-      ],
-    ),
-    Receta(
-      id: 'r2',
-      nombre: 'Tiramisú',
-      categoria: 'Postres',
-      preparacion: 'Capas de soletas con café y crema de mascarpone. Refrigerar.',
-      ingredientes: [
-        IngredienteReceta(insumoId: 'i5', cantidad: 0.12),
-        IngredienteReceta(insumoId: 'i6', cantidad: 0.03),
-      ],
-    ),
-  ];
-
-  final List<CompraItem> compras = [];
-  final List<Evento> eventos = [
-    Evento(nombre: 'Finger food', fecha: '2026-12-16', pax: 100, lugar: 'Por confirmar'),
-    Evento(nombre: 'Cena de empresa', fecha: '2026-12-18', pax: 400, lugar: 'Por confirmar'),
-  ];
-
-  Insumo? insumoPorId(String id) {
-    for (final i in insumos) {
-      if (i.id == id) return i;
-    }
-    return null;
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  double costoReceta(Receta r) {
-    double total = 0;
-    for (final ing in r.ingredientes) {
-      final ins = insumoPorId(ing.insumoId);
-      if (ins != null) total += ing.cantidad * ins.precio;
+  Future<void> _load() async {
+    setState(() {
+      _data = null;
+      _error = null;
+    });
+    try {
+      final data = await loadAppData();
+      if (!mounted) return;
+      setState(() => _data = data);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e);
     }
-    return total;
   }
 
-  void aviso(String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto), behavior: SnackBarBehavior.floating),
-    );
+  Map<String, double> get _prices {
+    final map = <String, double>{};
+    for (final insumo in _data?.insumos ?? const <Insumo>[]) {
+      final current = map[insumo.name];
+      if (current == null || (current == 0 && insumo.price > 0)) {
+        map[insumo.name] = insumo.price;
+      }
+    }
+    return map;
+  }
+
+  void _addToShopping(Recipe recipe, double persons) {
+    setState(() {
+      for (final item in recipe.items) {
+        final qty = item.qty * persons;
+        final existing = _shopping.where((s) => s.name == item.insumo && s.unit == item.unit && !s.done);
+        if (existing.isEmpty) {
+          _shopping.add(ShoppingItem(name: item.insumo, qty: qty, unit: item.unit));
+        } else {
+          existing.first.qty += qty;
+        }
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final titulos = ['Dashboard', 'Insumos', 'Recetas', 'Compras', 'Inventario', 'Eventos', 'Reportes'];
-    final paginas = [
-      paginaDashboard(),
-      paginaInsumos(),
-      paginaRecetas(),
-      paginaCompras(),
-      paginaInventario(),
-      paginaEventos(),
-      paginaReportes(),
-    ];
-    final ancho = MediaQuery.of(context).size.width;
-    final esAncho = ancho >= 820;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('CuisineBook'),
-        actions: [
-          IconButton(
-            tooltip: 'Mis redes',
-            icon: const Icon(Icons.share_outlined),
-            onPressed: () => aviso('Configura WhatsApp, Facebook e Instagram en Reportes > Configuración.'),
-          ),
-          if (seccion != 0)
-            TextButton.icon(
-              onPressed: () => setState(() => seccion = 0),
-              icon: const Icon(Icons.arrow_back, color: kColor5),
-              label: const Text('Atrás', style: TextStyle(color: kColor5)),
-            ),
-        ],
-      ),
-      body: Row(
-        children: [
-          if (esAncho)
-            NavigationRail(
-              backgroundColor: kColor1,
-              selectedIndex: seccion,
-              onDestinationSelected: (i) => setState(() => seccion = i),
-              labelType: NavigationRailLabelType.all,
-              indicatorColor: kColor3,
-              destinations: const [
-                NavigationRailDestination(icon: Icon(Icons.dashboard_outlined), label: Text('Dashboard')),
-                NavigationRailDestination(icon: Icon(Icons.inventory_2_outlined), label: Text('Insumos')),
-                NavigationRailDestination(icon: Icon(Icons.menu_book_outlined), label: Text('Recetas')),
-                NavigationRailDestination(icon: Icon(Icons.shopping_cart_outlined), label: Text('Compras')),
-                NavigationRailDestination(icon: Icon(Icons.warehouse_outlined), label: Text('Inventario')),
-                NavigationRailDestination(icon: Icon(Icons.event_outlined), label: Text('Eventos')),
-                NavigationRailDestination(icon: Icon(Icons.bar_chart_outlined), label: Text('Reportes')),
-              ],
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                  child: Text(
-                    titulos[seccion],
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.7),
-                  ),
-                ),
-                Expanded(child: paginas[seccion]),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: esAncho
-          ? null
-          : NavigationBar(
-              backgroundColor: kColor1,
-              indicatorColor: kColor3,
-              selectedIndex: seccion,
-              onDestinationSelected: (i) => setState(() => seccion = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Inicio'),
-                NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'Insumos'),
-                NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Recetas'),
-                NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), label: 'Compras'),
-                NavigationDestination(icon: Icon(Icons.warehouse_outlined), label: 'Stock'),
-                NavigationDestination(icon: Icon(Icons.event_outlined), label: 'Eventos'),
-                NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Reportes'),
-              ],
-            ),
-    );
-  }
-
-  Widget kpi(String titulo, String valor, String detalle) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(titulo, style: const TextStyle(color: kColor4, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text(valor, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-            const SizedBox(height: 4),
-            Text(detalle, style: const TextStyle(color: kColor4)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget barra(String etiqueta, double valor, double maximo, String texto) {
-    final fraccion = maximo <= 0 ? 0.0 : (valor / maximo).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [Expanded(child: Text(etiqueta)), Text(texto, style: const TextStyle(fontWeight: FontWeight.w700))],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: fraccion,
-              minHeight: 10,
-              backgroundColor: kColor2,
-              valueColor: const AlwaysStoppedAnimation<Color>(kGrafito),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget paginaDashboard() {
-    final enCero = insumos.where((i) => i.precio == 0).length;
-    final stockBajo = insumos.where((i) => i.stock <= i.stockMinimo).length;
-    final ordenadas = [...recetas]..sort((a, b) => costoReceta(b).compareTo(costoReceta(a)));
-    final maxCosto = ordenadas.isEmpty ? 0.0 : costoReceta(ordenadas.first);
-
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Wrap(
-          spacing: 14,
-          runSpacing: 14,
-          children: [
-            SizedBox(width: 230, child: kpi('Insumos', '${insumos.length}', '$enCero en \$0')),
-            SizedBox(width: 230, child: kpi('Recetas', '${recetas.length}', 'Costo por 1 persona')),
-            SizedBox(width: 230, child: kpi('Stock bajo', '$stockBajo', 'Revisar inventario')),
-            SizedBox(width: 230, child: kpi('Compras', '${compras.length}', 'Artículos en lista')),
-            SizedBox(width: 230, child: kpi('Eventos', '${eventos.length}', 'Próximos eventos')),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Card(
+    final data = _data;
+    if (_error != null) {
+      return Scaffold(
+        body: Center(
           child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Recetas más caras', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                for (final r in ordenadas)
-                  barra(r.nombre, costoReceta(r), maxCosto, dinero(costoReceta(r))),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Alertas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Text('Insumos en \$0: $enCero. Stock bajo: $stockBajo.'),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  children: [
-                    FilledButton(onPressed: () => setState(() { seccion = 1; soloCero = true; }), child: const Text('Buscar precios · \$0')),
-                    OutlinedButton(onPressed: () => setState(() => seccion = 4), child: const Text('Ver inventario')),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget paginaInsumos() {
-    final lista = insumos.where((i) {
-      final coincide = i.nombre.toLowerCase().contains(buscarInsumo.toLowerCase());
-      final cero = !soloCero || i.precio == 0;
-      return coincide && cero;
-    }).toList();
-
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        TextField(
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar insumo'),
-          onChanged: (v) => setState(() => buscarInsumo = v),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            ChoiceChip(label: const Text('Todos'), selected: !soloCero, onSelected: (_) => setState(() => soloCero = false)),
-            ChoiceChip(label: const Text('\$0'), selected: soloCero, onSelected: (_) => setState(() => soloCero = true)),
-            FilledButton.icon(onPressed: () => formularioInsumo(null), icon: const Icon(Icons.add), label: const Text('Nuevo insumo')),
-            OutlinedButton.icon(
-              onPressed: () => aviso('Busca el precio en la web y captúralo con Editar. No se inventan precios.'),
-              icon: const Icon(Icons.travel_explore),
-              label: const Text('Buscar precios · \$0'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        if (lista.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('No hay insumos con ese criterio.'))),
-        for (final ins in lista)
-          Card(
-            child: ListTile(
-              title: Text(ins.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${ins.categoria} · ${ins.proveedor.isEmpty ? 'Proveedor pendiente' : ins.proveedor} · Stock ${ins.stock} ${ins.unidad}'),
-              trailing: Wrap(
-                spacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Chip(label: Text('${dinero(ins.precio)}/${ins.unidad}')),
-                  IconButton(tooltip: 'Editar', icon: const Icon(Icons.edit_outlined), onPressed: () => formularioInsumo(ins)),
-                  IconButton(
-                    tooltip: 'Buscar precio',
-                    icon: const Icon(Icons.travel_explore_outlined),
-                    onPressed: () => aviso('Buscar precio en la web: ${ins.nombre}. Captura el precio encontrado con Editar.'),
-                  ),
-                ],
-              ),
-              onTap: () => formularioInsumo(ins),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Future<void> formularioInsumo(Insumo? ins) async {
-    final nombre = TextEditingController(text: ins?.nombre ?? '');
-    final unidad = TextEditingController(text: ins?.unidad ?? 'kg');
-    final precio = TextEditingController(text: ins == null ? '0' : ins.precio.toString());
-    final proveedor = TextEditingController(text: ins?.proveedor ?? '');
-    final stock = TextEditingController(text: ins == null ? '0' : ins.stock.toString());
-    final minimo = TextEditingController(text: ins == null ? '0' : ins.stockMinimo.toString());
-    final categoria = TextEditingController(text: ins?.categoria ?? 'General');
-
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(ins == null ? 'Nuevo insumo' : 'Editar insumo'),
-          content: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: nombre, decoration: const InputDecoration(labelText: 'Nombre')),
-                const SizedBox(height: 10),
-                TextField(controller: categoria, decoration: const InputDecoration(labelText: 'Categoría')),
-                const SizedBox(height: 10),
-                TextField(controller: unidad, decoration: const InputDecoration(labelText: 'Unidad')),
-                const SizedBox(height: 10),
-                TextField(controller: precio, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Precio')),
-                const SizedBox(height: 10),
-                TextField(controller: proveedor, decoration: const InputDecoration(labelText: 'Proveedor')),
-                const SizedBox(height: 10),
-                TextField(controller: stock, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Stock actual')),
-                const SizedBox(height: 10),
-                TextField(controller: minimo, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Stock mínimo')),
+              children: <Widget>[
+                const Icon(Icons.error_outline, size: 48, color: c4),
+                const SizedBox(height: 16),
+                const Text('No se pudieron cargar los datos',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text('Revisa que assets/data.json exista y esté declarado en pubspec.yaml.\n\n$_error',
+                    textAlign: TextAlign.center, style: const TextStyle(color: c4)),
+                const SizedBox(height: 20),
+                FilledButton(onPressed: _load, child: const Text('Reintentar')),
               ],
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-            FilledButton(
-              onPressed: () {
-                if (nombre.text.trim().isEmpty) return;
-                setState(() {
-                  if (ins == null) {
-                    insumos.add(Insumo(
-                      id: 'i${DateTime.now().millisecondsSinceEpoch}',
-                      nombre: formatoOracion(nombre.text),
-                      unidad: unidad.text.trim().isEmpty ? 'pieza' : unidad.text.trim(),
-                      precio: double.tryParse(precio.text) ?? 0,
-                      proveedor: proveedor.text.trim(),
-                      stock: double.tryParse(stock.text) ?? 0,
-                      stockMinimo: double.tryParse(minimo.text) ?? 0,
-                      categoria: formatoOracion(categoria.text),
-                    ));
-                  } else {
-                    ins.nombre = formatoOracion(nombre.text);
-                    ins.unidad = unidad.text.trim().isEmpty ? ins.unidad : unidad.text.trim();
-                    ins.precio = double.tryParse(precio.text) ?? 0;
-                    ins.proveedor = proveedor.text.trim();
-                    ins.stock = double.tryParse(stock.text) ?? 0;
-                    ins.stockMinimo = double.tryParse(minimo.text) ?? 0;
-                    ins.categoria = formatoOracion(categoria.text);
-                  }
-                });
-                Navigator.pop(context);
-                aviso('Insumo guardado. Las recetas que lo usan ya se recostearon.');
-              },
-              child: const Text('Guardar cambios'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget paginaRecetas() {
-    final lista = recetas.where((r) => r.nombre.toLowerCase().contains(buscarReceta.toLowerCase())).toList();
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        TextField(
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar receta'),
-          onChanged: (v) => setState(() => buscarReceta = v),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          children: [
-            FilledButton.icon(onPressed: buscarRecetaWeb, icon: const Icon(Icons.travel_explore), label: const Text('Buscar receta')),
-            OutlinedButton.icon(onPressed: nuevaReceta, icon: const Icon(Icons.add), label: const Text('Nueva receta')),
-          ],
-        ),
-        const SizedBox(height: 14),
-        for (final r in lista)
-          Card(
-            child: ListTile(
-              title: Text(r.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${r.categoria} · 1 persona · Costo ${dinero(costoReceta(r))}'),
-              trailing: IconButton(
-                icon: Icon(r.favorita ? Icons.star : Icons.star_border),
-                onPressed: () => setState(() => r.favorita = !r.favorita),
-              ),
-              onTap: () => abrirFicha(r),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Future<void> nuevaReceta() async {
-    final nombre = TextEditingController();
-    final categoria = TextEditingController(text: 'General');
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nueva receta'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nombre, decoration: const InputDecoration(labelText: 'Nombre')),
-            const SizedBox(height: 10),
-            TextField(controller: categoria, decoration: const InputDecoration(labelText: 'Categoría')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () {
-              if (nombre.text.trim().isEmpty) return;
-              setState(() {
-                recetas.add(Receta(
-                  id: 'r${DateTime.now().millisecondsSinceEpoch}',
-                  nombre: formatoOracion(nombre.text),
-                  categoria: formatoOracion(categoria.text),
-                  ingredientes: [],
-                ));
-              });
-              Navigator.pop(context);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> buscarRecetaWeb() async {
-    final texto = TextEditingController();
-    final sugerencias = ['Tiramisú', 'Huevos rancheros', 'Bacalao a la vizcaína', 'Crema de jitomate rostizado'];
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setLocal) {
-            final q = texto.text.toLowerCase();
-            final visibles = sugerencias.where((s) => s.toLowerCase().contains(q)).toList();
-            return AlertDialog(
-              title: const Text('Buscar receta'),
-              content: SizedBox(
-                width: 420,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: texto,
-                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Ejemplo: tiramisú'),
-                      onChanged: (_) => setLocal(() {}),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Búsqueda local de ejemplo. En la versión conectada aquí se consulta la web; no se inventan precios ni gramajes.'),
-                    const SizedBox(height: 8),
-                    for (final s in visibles)
-                      ListTile(
-                        title: Text(s),
-                        trailing: const Icon(Icons.add_circle_outline),
-                        onTap: () {
-                          setState(() {
-                            if (!recetas.any((r) => r.nombre.toLowerCase() == s.toLowerCase())) {
-                              recetas.add(Receta(
-                                id: 'r${DateTime.now().millisecondsSinceEpoch}',
-                                nombre: formatoOracion(s),
-                                categoria: 'Web',
-                                ingredientes: [],
-                                preparacion: 'Ficha agregada desde búsqueda. Completar ingredientes y preparación.',
-                              ));
-                            }
-                          });
-                          Navigator.pop(context);
-                          aviso('Receta agregada como ficha: $s');
-                        },
-                      ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Atrás')),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void abrirFicha(Receta r) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => FichaPage(
-          receta: r,
-          insumos: insumos,
-          costoBase: costoReceta(r),
-          onUsarReceta: (personas) {
-            setState(() {
-              for (final ing in r.ingredientes) {
-                final ins = insumoPorId(ing.insumoId);
-                if (ins == null) continue;
-                final cantidad = ing.cantidad * personas;
-                final existente = compras.where((c) => c.nombre == ins.nombre && c.unidad == ins.unidad).toList();
-                if (existente.isEmpty) {
-                  compras.add(CompraItem(nombre: ins.nombre, cantidad: cantidad, unidad: ins.unidad));
-                } else {
-                  existente.first.cantidad += cantidad;
-                  existente.first.comprado = false;
-                }
-              }
-              seccion = 3;
-            });
-            Navigator.pop(context);
-            aviso('Ingredientes agregados a Compras para $personas persona(s).');
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget paginaCompras() {
-    if (compras.isEmpty) {
-      return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Lista vacía. Abre una receta y toca Usar receta.')));
+      );
     }
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Wrap(
-          spacing: 10,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => setState(() => compras.removeWhere((c) => c.comprado)),
-              icon: const Icon(Icons.cleaning_services_outlined),
-              label: const Text('Quitar comprados'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        for (final c in compras)
-          Card(
-            child: CheckboxListTile(
-              value: c.comprado,
-              title: Text(c.nombre, style: TextStyle(decoration: c.comprado ? TextDecoration.lineThrough : null)),
-              subtitle: Text('${c.cantidad.toStringAsFixed(3)} ${c.unidad}'),
-              onChanged: (v) => setState(() => c.comprado = v ?? false),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget paginaInventario() {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        for (final ins in insumos)
-          Card(
-            child: ListTile(
-              title: Text(ins.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('Stock ${ins.stock} ${ins.unidad} · Mínimo ${ins.stockMinimo} ${ins.unidad}'),
-              trailing: Wrap(
-                spacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (ins.stock <= ins.stockMinimo) const Chip(label: Text('Stock bajo')),
-                  IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => setState(() => ins.stock = (ins.stock - 1).clamp(0, 999999))),
-                  IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => setState(() => ins.stock += 1)),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget paginaEventos() {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        FilledButton.icon(onPressed: nuevoEvento, icon: const Icon(Icons.add), label: const Text('Nuevo evento')),
-        const SizedBox(height: 14),
-        for (final e in eventos)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.event_outlined),
-              title: Text(e.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${e.fecha} · ${e.pax} pax · ${e.lugar}'),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Future<void> nuevoEvento() async {
-    final nombre = TextEditingController();
-    final fecha = TextEditingController(text: '2026-12-20');
-    final pax = TextEditingController(text: '20');
-    final lugar = TextEditingController(text: 'Por confirmar');
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Nuevo evento'),
-        content: SingleChildScrollView(
+    if (data == null) {
+      return const Scaffold(
+        body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nombre, decoration: const InputDecoration(labelText: 'Nombre')),
-              const SizedBox(height: 10),
-              TextField(controller: fecha, decoration: const InputDecoration(labelText: 'Fecha AAAA-MM-DD')),
-              const SizedBox(height: 10),
-              TextField(controller: pax, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Pax')),
-              const SizedBox(height: 10),
-              TextField(controller: lugar, decoration: const InputDecoration(labelText: 'Lugar')),
+            children: <Widget>[
+              CircularProgressIndicator(color: c5),
+              SizedBox(height: 16),
+              Text('Cargando CuisineBook…', style: TextStyle(color: c4)),
+              SizedBox(height: 4),
+              Text('648 recetas · 1,936 insumos', style: TextStyle(color: c4, fontSize: 12)),
             ],
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () {
-              if (nombre.text.trim().isEmpty) return;
-              setState(() {
-                eventos.add(Evento(
-                  nombre: formatoOracion(nombre.text),
-                  fecha: fecha.text.trim(),
-                  pax: int.tryParse(pax.text) ?? 0,
-                  lugar: lugar.text.trim(),
-                ));
-              });
-              Navigator.pop(context);
-            },
-            child: const Text('Guardar'),
+      );
+    }
+    final pages = <Widget>[
+      _dashboard(data), _insumos(data), _recipes(data), _shoppingPage(data),
+      _inventory(data), _events(data), _reports(data),
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('CuisineBook · ${_titles[_index]}'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'Compras',
+            onPressed: () => setState(() => _index = 3),
+            icon: Badge(
+              isLabelVisible: _shopping.where((s) => !s.done).isNotEmpty,
+              label: Text('${_shopping.where((s) => !s.done).length}'),
+              backgroundColor: c5,
+              textColor: c1,
+              child: const Icon(Icons.shopping_cart_outlined),
+            ),
           ),
         ],
+      ),
+      body: wide
+          ? Row(children: <Widget>[
+              NavigationRail(
+                selectedIndex: _index,
+                labelType: NavigationRailLabelType.all,
+                onDestinationSelected: (i) => setState(() => _index = i),
+                destinations: _destinations
+                    .map((d) => NavigationRailDestination(icon: Icon(d.$2), selectedIcon: Icon(d.$3), label: Text(d.$1)))
+                    .toList(),
+              ),
+              const VerticalDivider(width: 1, color: c3),
+              Expanded(child: pages[_index]),
+            ])
+          : pages[_index],
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: (i) => setState(() => _index = i),
+              destinations: _destinations
+                  .map((d) => NavigationDestination(icon: Icon(d.$2), selectedIcon: Icon(d.$3), label: d.$1))
+                  .toList(),
+            ),
+    );
+  }
+
+  Widget _searchField({required String hint, required ValueChanged<String> onChanged}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: TextField(
+        onChanged: onChanged,
+        decoration: InputDecoration(hintText: hint, prefixIcon: const Icon(Icons.search, color: c4), isDense: true),
       ),
     );
   }
 
-  Widget paginaReportes() {
-    final valorInventario = insumos.fold<double>(0, (s, i) => s + i.stock * i.precio);
-    final enCero = insumos.where((i) => i.precio == 0).length;
+  Widget _kpi(String label, String value, IconData icon) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(icon, color: c4, size: 22),
+            const SizedBox(height: 10),
+            Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(color: c4, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dashboard(AppData data) {
+    final prices = _prices;
+    final zero = data.insumos.where((i) => i.price == 0).length;
+    final low = data.insumos.where((i) => i.lowStock).length;
+    final sorted = List<Recipe>.of(data.recipes)..sort((a, b) => b.cost(prices).compareTo(a.cost(prices)));
+    final top = sorted.take(5).toList();
+    final maxCost = top.isEmpty ? 1.0 : top.first.cost(prices);
     return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: <Widget>[
+        const Text('Datos reales de tu espacio CuisineBook',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('${data.recipes.length} recetas · ${data.rowCount} renglones de escandallo · ${data.events.length} eventos',
+            style: const TextStyle(color: c4)),
+        const SizedBox(height: 16),
+        GridView.count(
+          crossAxisCount: MediaQuery.sizeOf(context).width >= 760 ? 4 : 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.25,
+          children: <Widget>[
+            _kpi('Recetas', '${data.recipes.length}', Icons.menu_book_outlined),
+            _kpi('Insumos', '${data.insumos.length}', Icons.inventory_2_outlined),
+            _kpi(r'Insumos $0', '$zero', Icons.attach_money),
+            _kpi('Eventos', '${data.events.length}', Icons.event_outlined),
+            _kpi('Stock bajo', '$low', Icons.warning_amber_outlined),
+            _kpi('En compras', '${_shopping.where((s) => !s.done).length}', Icons.shopping_cart_outlined),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Text('Recetas más caras', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Reporte de costo', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                Text('Valor de inventario: ${dinero(valorInventario)}'),
-                Text('Insumos en \$0: $enCero'),
-                Text('Recetas: ${recetas.length}'),
-                const SizedBox(height: 14),
-                for (final r in recetas) barra(r.nombre, costoReceta(r), 50, dinero(costoReceta(r))),
+              children: top.map((recipe) {
+                final cost = recipe.cost(prices);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(children: <Widget>[
+                        Expanded(child: Text(recipe.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        Text(money(cost), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ]),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: maxCost == 0 ? 0 : cost / maxCost,
+                          minHeight: 7,
+                          backgroundColor: c2,
+                          color: c5,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Costo calculado cruzando el precio del insumo por nombre exacto. '
+          'Sin precio o sin coincidencia exacta queda en \$0, sin inventar valores.',
+          style: TextStyle(color: c4, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editInsumo(Insumo insumo) async {
+    final name = TextEditingController(text: insumo.name);
+    final unit = TextEditingController(text: insumo.unit);
+    final price = TextEditingController(text: qtyText(insumo.price));
+    final supplier = TextEditingController(text: insumo.supplier);
+    final category = TextEditingController(text: insumo.category);
+    final stock = TextEditingController(text: qtyText(insumo.stock));
+    final minStock = TextEditingController(text: qtyText(insumo.minStock));
+
+    Widget field(String label, TextEditingController controller, {TextInputType? keyboard}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: controller,
+          keyboardType: keyboard,
+          decoration: InputDecoration(
+            labelText: label,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      );
+    }
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: c1,
+        title: const Text('Editar insumo'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                field('Nombre', name),
+                field('Unidad', unit),
+                field('Precio', price, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Proveedor', supplier),
+                field('Categoría', category),
+                field('Stock', stock, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Stock mínimo', minStock, keyboard: const TextInputType.numberWithOptions(decimal: true)),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Configuración', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                SizedBox(height: 10),
-                TextField(decoration: InputDecoration(labelText: 'Nombre del negocio')),
-                SizedBox(height: 10),
-                TextField(decoration: InputDecoration(labelText: 'WhatsApp')),
-                SizedBox(height: 10),
-                TextField(decoration: InputDecoration(labelText: 'Facebook')),
-                SizedBox(height: 10),
-                TextField(decoration: InputDecoration(labelText: 'Instagram')),
-              ],
-            ),
+        actions: <Widget>[
+          OutlinedButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Guardar cambios')),
+        ],
+      ),
+    );
+
+    if (saved == true && mounted) {
+      setState(() {
+        insumo.name = name.text.trim().isEmpty ? insumo.name : name.text.trim();
+        insumo.unit = unit.text.trim();
+        insumo.price = asDouble(price.text);
+        insumo.supplier = supplier.text.trim();
+        insumo.category = category.text.trim();
+        insumo.stock = asDouble(stock.text);
+        insumo.minStock = asDouble(minStock.text);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Insumo actualizado. Recetas recosteadas.'), backgroundColor: c5),
+      );
+    }
+    name.dispose();
+    unit.dispose();
+    price.dispose();
+    supplier.dispose();
+    category.dispose();
+    stock.dispose();
+    minStock.dispose();
+  }
+
+  Widget _insumos(AppData data) {
+    final q = _insumoQuery.trim().toLowerCase();
+    final filtered = data.insumos.where((i) {
+      final matchesQuery = q.isEmpty ||
+          i.name.toLowerCase().contains(q) ||
+          i.supplier.toLowerCase().contains(q) ||
+          i.category.toLowerCase().contains(q);
+      if (!matchesQuery) return false;
+      switch (_insumoFilter) {
+        case r'$0':
+          return i.price == 0;
+        case 'Con precio':
+          return i.price > 0;
+        case 'Stock bajo':
+          return i.lowStock;
+        default:
+          return true;
+      }
+    }).toList();
+    return Column(
+      children: <Widget>[
+        _searchField(hint: 'Buscar insumo, proveedor o categoría',
+            onChanged: (v) => setState(() => _insumoQuery = v)),
+        SizedBox(
+          height: 44,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: <String>['Todos', r'$0', 'Con precio', 'Stock bajo']
+                .map((filter) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: _insumoFilter == filter,
+                        showCheckmark: true,
+                        checkmarkColor: c1,
+                        onSelected: (_) => setState(() => _insumoFilter = filter),
+                      ),
+                    ))
+                .toList(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('${filtered.length} de ${data.insumos.length} insumos',
+                style: const TextStyle(color: c4, fontSize: 12)),
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(child: Text('Sin resultados'))
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, i) {
+                    final insumo = filtered[i];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(insumo.name),
+                        subtitle: Text(
+                          <String>[
+                            if (insumo.unit.isNotEmpty) insumo.unit,
+                            if (insumo.supplier.isNotEmpty) insumo.supplier,
+                            if (insumo.category.isNotEmpty) insumo.category,
+                            'Stock ${qtyText(insumo.stock)}',
+                          ].join(' · '),
+                          style: const TextStyle(color: c4),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(insumo.price == 0 ? r'$0' : '${money(insumo.price)}/${insumo.unit}',
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                            IconButton(
+                              tooltip: 'Editar',
+                              onPressed: () => _editInsumo(insumo),
+                              icon: const Icon(Icons.edit_outlined, color: c4),
+                            ),
+                          ],
+                        ),
+                        onTap: () => _editInsumo(insumo),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _recipes(AppData data) {
+    final collections = <String>{
+      'Todas',
+      ...data.recipes.map((r) => r.collection).where((c) => c.isNotEmpty),
+    }.toList();
+    final q = _recipeQuery.trim().toLowerCase();
+    final prices = _prices;
+    final filtered = data.recipes.where((r) {
+      final matchesCollection = _recipeCollection == 'Todas' || r.collection == _recipeCollection;
+      final matchesQuery = q.isEmpty ||
+          r.name.toLowerCase().contains(q) ||
+          r.code.toLowerCase().contains(q) ||
+          r.collection.toLowerCase().contains(q);
+      return matchesCollection && matchesQuery;
+    }).toList();
+    return Column(
+      children: <Widget>[
+        _searchField(hint: 'Buscar receta o código', onChanged: (v) => setState(() => _recipeQuery = v)),
+        SizedBox(
+          height: 44,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: collections.length,
+            itemBuilder: (context, i) {
+              final collection = collections[i];
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(collection),
+                  selected: _recipeCollection == collection,
+                  showCheckmark: true,
+                  checkmarkColor: c1,
+                  onSelected: (_) => setState(() => _recipeCollection = collection),
+                ),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('${filtered.length} de ${data.recipes.length} recetas',
+                style: const TextStyle(color: c4, fontSize: 12)),
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(child: Text('Sin resultados'))
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, i) {
+                    final recipe = filtered[i];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        leading: IconButton(
+                          tooltip: 'Favorita',
+                          onPressed: () => setState(() => recipe.favorite = !recipe.favorite),
+                          icon: Icon(recipe.favorite ? Icons.star : Icons.star_border, color: c4),
+                        ),
+                        title: Text(recipe.name),
+                        subtitle: Text(
+                          <String>[
+                            if (recipe.collection.isNotEmpty) recipe.collection,
+                            if (recipe.code.isNotEmpty) 'Código ${recipe.code}',
+                            '${recipe.items.length} ingredientes',
+                          ].join(' · '),
+                          style: const TextStyle(color: c4),
+                        ),
+                        trailing: Text(money(recipe.cost(prices)),
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        onTap: () {
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => RecipeDetailPage(
+                                recipe: recipe,
+                                prices: _prices,
+                                onUse: (persons) {
+                                  _addToShopping(recipe, persons);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Ingredientes de ${recipe.name} agregados a Compras'),
+                                      backgroundColor: c5,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _shoppingPage(AppData data) {
+    final prices = _prices;
+    final pending = _shopping.where((s) => !s.done).toList();
+    final total = pending.fold<double>(0, (sum, item) => sum + item.qty * (prices[item.name] ?? 0));
+    if (_shopping.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Tu lista está vacía.\nAbre una receta y toca “Usar receta” para agregar sus ingredientes escalados.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c4),
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text('${pending.length} pendientes · ${money(total)} estimado',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(() => _shopping.removeWhere((s) => s.done)),
+                child: const Text('Quitar comprados'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            itemCount: _shopping.length,
+            itemBuilder: (context, i) {
+              final item = _shopping[i];
+              final price = prices[item.name] ?? 0;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: CheckboxListTile(
+                  value: item.done,
+                  activeColor: c5,
+                  checkColor: c1,
+                  onChanged: (v) => setState(() => item.done = v ?? false),
+                  title: Text(item.name,
+                      style: TextStyle(decoration: item.done ? TextDecoration.lineThrough : null)),
+                  subtitle: Text('${qtyText(item.qty)} ${item.unit} · ${money(item.qty * price)}',
+                      style: const TextStyle(color: c4)),
+                  secondary: IconButton(
+                    tooltip: 'Quitar',
+                    onPressed: () => setState(() => _shopping.removeAt(i)),
+                    icon: const Icon(Icons.delete_outline, color: c4),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
     );
   }
-}
 
-class FichaPage extends StatefulWidget {
-  const FichaPage({
-    super.key,
-    required this.receta,
-    required this.insumos,
-    required this.costoBase,
-    required this.onUsarReceta,
-  });
-
-  final Receta receta;
-  final List<Insumo> insumos;
-  final double costoBase;
-  final void Function(int personas) onUsarReceta;
-
-  @override
-  State<FichaPage> createState() => _FichaPageState();
-}
-
-class _FichaPageState extends State<FichaPage> {
-  int personas = 1;
-
-  Insumo? insumoPorId(String id) {
-    for (final i in widget.insumos) {
-      if (i.id == id) return i;
-    }
-    return null;
+  Widget _inventory(AppData data) {
+    final q = _inventoryQuery.trim().toLowerCase();
+    final filtered = data.insumos.where((i) => q.isEmpty || i.name.toLowerCase().contains(q)).toList();
+    return Column(
+      children: <Widget>[
+        _searchField(hint: 'Buscar en inventario', onChanged: (v) => setState(() => _inventoryQuery = v)),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            itemCount: filtered.length,
+            itemBuilder: (context, i) {
+              final insumo = filtered[i];
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  title: Text(insumo.name),
+                  subtitle: Text(
+                    'Stock ${qtyText(insumo.stock)} ${insumo.unit}'
+                    '${insumo.minStock > 0 ? ' · Mínimo ${qtyText(insumo.minStock)}' : ''}'
+                    '${insumo.lowStock ? ' · Stock bajo' : ''}',
+                    style: const TextStyle(color: c4),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      IconButton(
+                        tooltip: 'Restar',
+                        onPressed: () => setState(() {
+                          insumo.stock = (insumo.stock - 1).clamp(0, double.infinity).toDouble();
+                        }),
+                        icon: const Icon(Icons.remove_circle_outline),
+                      ),
+                      IconButton(
+                        tooltip: 'Sumar',
+                        onPressed: () => setState(() => insumo.stock += 1),
+                        icon: const Icon(Icons.add_circle_outline),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
+
+  Widget _events(AppData data) {
+    if (data.events.isEmpty) return const Center(child: Text('Sin eventos'));
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      itemCount: data.events.length,
+      itemBuilder: (context, i) {
+        final event = data.events[i];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: c2,
+              foregroundColor: c5,
+              child: Icon(Icons.event_outlined),
+            ),
+            title: Text(event.name),
+            subtitle: Text(
+              <String>[
+                if (event.date.isNotEmpty) event.date,
+                if (event.client.isNotEmpty) event.client,
+                if (event.status.isNotEmpty) event.status,
+              ].join(' · '),
+              style: const TextStyle(color: c4),
+            ),
+            trailing: Chip(label: Text('${event.pax} pax')),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _reports(AppData data) {
+    final prices = _prices;
+    final zero = data.insumos.where((i) => i.price == 0).length;
+    final inventoryValue = data.insumos.fold<double>(0, (sum, i) => sum + i.price * i.stock);
+    final byCollection = <String, int>{};
+    for (final recipe in data.recipes) {
+      byCollection[recipe.collection] = (byCollection[recipe.collection] ?? 0) + 1;
+    }
+    final collections = byCollection.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: <Widget>[
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('Resumen', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                _reportRow('Recetas', '${data.recipes.length}'),
+                _reportRow('Renglones de escandallo', '${data.rowCount}'),
+                _reportRow('Insumos', '${data.insumos.length}'),
+                _reportRow(r'Insumos $0', '$zero'),
+                _reportRow('Eventos', '${data.events.length}'),
+                _reportRow('Valor de inventario', money(inventoryValue)),
+                _reportRow('Recetas con costo mayor a \$0',
+                    '${data.recipes.where((r) => r.cost(prices) > 0).length}'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('Recetas por colección',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                ...collections.map(
+                  (entry) => _reportRow(entry.key.isEmpty ? 'Sin colección' : entry.key, '${entry.value}'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Datos reales exportados del espacio CuisineBook de Muse el 2026-12-12. '
+          'En esta versión las ediciones viven en memoria y se reinician al cerrar la app.',
+          style: TextStyle(color: c4, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Widget _reportRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: Text(label, style: const TextStyle(color: c4))),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class RecipeDetailPage extends StatefulWidget {
+  const RecipeDetailPage({
+    super.key,
+    required this.recipe,
+    required this.prices,
+    required this.onUse,
+  });
+  final Recipe recipe;
+  final Map<String, double> prices;
+  final ValueChanged<double> onUse;
+  @override
+  State<RecipeDetailPage> createState() => _RecipeDetailPageState();
+}
+
+class _RecipeDetailPageState extends State<RecipeDetailPage> {
+  double _persons = 1;
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.receta;
+    final recipe = widget.recipe;
+    final baseCost = recipe.cost(widget.prices);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Regresar',
+          tooltip: 'Atrás',
           onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back),
         ),
-        title: Text(r.nombre),
+        title: const Text('Ficha de receta'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(r.categoria, style: const TextStyle(color: kColor4, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  Text(r.nombre, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.7)),
-                  const SizedBox(height: 8),
-                  Text('Costo 1 persona: ${dinero(widget.costoBase)}'),
-                  Text('Costo $personas persona(s): ${dinero(widget.costoBase * personas)}'),
-                  if (r.preparacion.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(r.preparacion),
-                  ],
-                ],
-              ),
-            ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: <Widget>[
+          Text(recipe.name,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+          const SizedBox(height: 6),
+          Text(
+            <String>[
+              if (recipe.collection.isNotEmpty) recipe.collection,
+              if (recipe.code.isNotEmpty) 'Código ${recipe.code}',
+              '${recipe.items.length} ingredientes',
+            ].join(' · '),
+            style: const TextStyle(color: c4),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Calculadora de escalado', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                children: <Widget>[
+                  const Text('Calculadora de escalado',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 12),
                   Row(
-                    children: [
+                    children: <Widget>[
                       IconButton.filledTonal(
-                        onPressed: personas > 1 ? () => setState(() => personas--) : null,
+                        tooltip: 'Menos personas',
+                        onPressed: _persons <= 1 ? null : () => setState(() => _persons -= 1),
                         icon: const Icon(Icons.remove),
                       ),
-                      const SizedBox(width: 14),
-                      Text('$personas persona(s)', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          '${qtyText(_persons)} ${_persons == 1 ? 'persona' : 'personas'}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
+                      ),
                       IconButton.filledTonal(
-                        onPressed: () => setState(() => personas++),
+                        tooltip: 'Más personas',
+                        onPressed: () => setState(() => _persons += 1),
                         icon: const Icon(Icons.add),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  const Text('Ingredientes', style: TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
-                  if (r.ingredientes.isEmpty) const Text('Sin ingredientes capturados.'),
-                  for (final ing in r.ingredientes)
-                    Builder(
-                      builder: (context) {
-                        final ins = insumoPorId(ing.insumoId);
-                        if (ins == null) return const SizedBox.shrink();
-                        final cantidad = ing.cantidad * personas;
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(ins.nombre),
-                          subtitle: Text('${cantidad.toStringAsFixed(3)} ${ins.unidad}'),
-                          trailing: Text(dinero(cantidad * ins.precio)),
-                        );
-                      },
+                  Text('Costo base ${money(baseCost)} · Costo escalado ${money(baseCost * _persons)}',
+                      style: const TextStyle(color: c4)),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => widget.onUse(_persons),
+                      icon: const Icon(Icons.shopping_cart_outlined),
+                      label: const Text('Usar receta'),
                     ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => widget.onUsarReceta(personas),
-                        icon: const Icon(Icons.shopping_cart_outlined),
-                        label: const Text('Usar receta'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back),
-                        label: const Text('Regresar'),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          const Text('Escandallo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          ...recipe.items.map((item) {
+            final price = widget.prices[item.insumo] ?? 0;
+            final scaledQty = item.qty * _persons;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(item.insumo),
+                subtitle: Text(
+                  '${qtyText(scaledQty)} ${item.unit}'
+                  '${price == 0 ? r' · $0' : ' · ${money(price)}/${item.unit}'}',
+                  style: const TextStyle(color: c4),
+                ),
+                trailing: Text(money(scaledQty * price),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            );
+          }),
         ],
       ),
     );
