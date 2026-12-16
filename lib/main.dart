@@ -1598,7 +1598,7 @@ class DashboardPage extends StatelessWidget {
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               for (final e in collections)
-                barRow(e.key, e.value.toDouble(), maxCollection, '${e.value}'),
+                barRow(e.key, e.value.toDouble(), maxCollection.toDouble(), '${e.value}'),
             ],
           ),
         ),
