@@ -11,7 +11,7 @@ Diseño moderno gris mate, sin naranja:
 - `--color-5: #0F0F0F` texto
 - Acentos gris mate grafito, botones pill, tarjetas blancas con bordes finos y sombras suaves.
 
-> **Datos reales del espacio CuisineBook de Muse**, exportados el **2026-12-12** y guardados en `assets/data.json`: **648 recetas** (agrupadas por receta + código + colección), **1,936 insumos**, **3,794 renglones de escandallo** y **7 eventos**. La app carga ese archivo al iniciar con `rootBundle`. En esta versión las ediciones (precios, stock, compras, favoritas) viven **en memoria**: al cerrar la app se reinician a los datos exportados. No se inventan precios: el costo de receta cruza el precio del insumo por nombre exacto y, sin precio o sin coincidencia exacta, queda en `$0` sin etiqueta. Este proyecto se escribió sin Flutter SDK en la máquina donde se generó, por lo que **no se compiló un APK ahí**; está listo para compilar en tu computadora o en GitHub Actions.
+> **Datos reales del espacio CuisineBook de Muse**, exportados el **2026-12-16** y guardados en `assets/data.json`: **651 recetas** (agrupadas por receta + código + colección), **1,942 insumos**, **3,821 renglones de escandallo** y **7 eventos**. La información nutricional viene en cada insumo (`nutrition` por 100 g/ml); en este export **0 insumos** traen `hasNutrition: true`, así que la app muestra **Nutrición pendiente** sin inventar valores y permite capturarla en Editar insumo. La app carga ese archivo al iniciar con `rootBundle`. En esta versión las ediciones (precios, stock, compras, favoritas) viven **en memoria**: al cerrar la app se reinician a los datos exportados. No se inventan precios: el costo de receta cruza el precio del insumo por nombre exacto y, sin precio o sin coincidencia exacta, queda en `$0` sin etiqueta. Este proyecto se escribió sin Flutter SDK en la máquina donde se generó, por lo que **no se compiló un APK ahí**; está listo para compilar en tu computadora o en GitHub Actions.
 
 ## Requisitos
 
@@ -89,8 +89,8 @@ El workflow genera `android/` con `flutter create --platforms=android .` respald
 ## Funciones incluidas
 
 - **Dashboard:** KPIs reales de recetas, insumos, insumos `$0`, eventos, stock bajo y compras; gráfica de barras de recetas más caras.
-- **Insumos:** los 1,936 insumos reales con buscador, filtro `$0` sin etiqueta, con precio y stock bajo; editar insumo con formulario. Al ajustar un precio, el costo de las recetas que usan ese insumo se recalcula automáticamente.
-- **Recetas:** las 648 recetas reales agrupadas desde el escandallo, buscador, filtro por colección, favoritas, ficha con escandallo y costo por nombre exacto, calculadora de escalado por personas y **Usar receta** agrega los ingredientes escalados a Compras.
+- **Insumos:** los 1,942 insumos reales con buscador, filtro `$0` sin etiqueta, con precio y stock bajo; editar insumo con formulario, incluida información nutricional por 100 g/ml (calorías, proteína, carbohidratos, azúcares, fibra, grasa total/saturada y sodio; pendiente si viene nula, sin inventar), con filtros Con nutrición / Sin nutrición. Al ajustar un precio, el costo de las recetas que usan ese insumo se recalcula automáticamente.
+- **Recetas:** las 651 recetas reales agrupadas desde el escandallo, buscador, filtro por colección, favoritas, ficha con escandallo y costo por nombre exacto, calculadora de escalado por personas y **Usar receta** agrega los ingredientes escalados a Compras.
 - **Compras:** lista con marcar comprado y quitar comprados.
 - **Inventario:** stock, stock mínimo, alerta de stock bajo y ajuste rápido +/-.
 - **Eventos:** los 7 eventos reales con fecha, cliente, pax y estado.
