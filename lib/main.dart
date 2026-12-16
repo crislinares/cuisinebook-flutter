@@ -28,6 +28,15 @@ int asInt(Object? v) {
 }
 
 String asText(Object? v) => v == null ? '' : v.toString();
+
+double? asNullableDouble(Object? v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  if (v is String && v.trim().isNotEmpty) {
+    return double.tryParse(v.replaceAll(',', '.'));
+  }
+  return null;
+}
 String money(double v) => '\$${v.toStringAsFixed(2)}';
 
 String qtyText(double v) {
@@ -38,6 +47,85 @@ String qtyText(double v) {
   }
   if (s.endsWith('.')) s = s.substring(0, s.length - 1);
   return s;
+}
+
+class Nutrition {
+  const Nutrition({
+    this.hasNutrition = false,
+    this.calories,
+    this.protein,
+    this.carbs,
+    this.sugars,
+    this.fiber,
+    this.fat,
+    this.saturatedFat,
+    this.sodiumMg,
+    this.cholesterolMg,
+    this.servingQty,
+    this.servingUnit = '',
+    this.pieceG,
+    this.vitamins = '',
+    this.source = '',
+  });
+  final bool hasNutrition;
+  final double? calories;
+  final double? protein;
+  final double? carbs;
+  final double? sugars;
+  final double? fiber;
+  final double? fat;
+  final double? saturatedFat;
+  final double? sodiumMg;
+  final double? cholesterolMg;
+  final double? servingQty;
+  final String servingUnit;
+  final double? pieceG;
+  final String vitamins;
+  final String source;
+
+  bool get hasData =>
+      hasNutrition ||
+      calories != null ||
+      protein != null ||
+      carbs != null ||
+      sugars != null ||
+      fiber != null ||
+      fat != null ||
+      saturatedFat != null ||
+      sodiumMg != null ||
+      cholesterolMg != null;
+
+  String get summary {
+    if (!hasData) return 'Nutrición pendiente';
+    final parts = <String>[
+      if (calories != null) '${qtyText(calories!)} kcal',
+      if (protein != null) 'proteína ${qtyText(protein!)} g',
+      if (carbs != null) 'carbohidratos ${qtyText(carbs!)} g',
+      if (fat != null) 'grasa ${qtyText(fat!)} g',
+    ];
+    return parts.isEmpty ? 'Nutrición pendiente' : '${parts.join(' · ')} / 100 g';
+  }
+
+  factory Nutrition.fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return const Nutrition();
+    return Nutrition(
+      hasNutrition: raw['hasNutrition'] == true,
+      calories: asNullableDouble(raw['nutrCalories']),
+      protein: asNullableDouble(raw['nutrProtein']),
+      carbs: asNullableDouble(raw['nutrCarbs']),
+      sugars: asNullableDouble(raw['nutrSugars']),
+      fiber: asNullableDouble(raw['nutrFiber']),
+      fat: asNullableDouble(raw['nutrFat']),
+      saturatedFat: asNullableDouble(raw['nutrSaturatedFat']),
+      sodiumMg: asNullableDouble(raw['nutrSodiumMg']),
+      cholesterolMg: asNullableDouble(raw['nutrCholesterolMg']),
+      servingQty: asNullableDouble(raw['nutrServingQty']),
+      servingUnit: asText(raw['nutrServingUnit']),
+      pieceG: asNullableDouble(raw['nutrPieceG']),
+      vitamins: asText(raw['nutrVitamins']),
+      source: asText(raw['nutrSource']),
+    );
+  }
 }
 
 class Insumo {
@@ -51,6 +139,7 @@ class Insumo {
     required this.stock,
     required this.minStock,
     required this.origin,
+    this.nutrition = const Nutrition(),
   });
   String name;
   String unit;
@@ -61,6 +150,7 @@ class Insumo {
   double stock;
   double minStock;
   String origin;
+  Nutrition nutrition;
   bool get lowStock => minStock > 0 && stock <= minStock;
   factory Insumo.fromJson(Map<String, dynamic> j) => Insumo(
         name: asText(j['name']),
@@ -72,6 +162,7 @@ class Insumo {
         stock: asDouble(j['stock']),
         minStock: asDouble(j['minStock']),
         origin: asText(j['origin']),
+        nutrition: Nutrition.fromJson(j['nutrition']),
       );
 }
 
@@ -573,6 +664,15 @@ class _HomePageState extends State<HomePage> {
     final category = TextEditingController(text: insumo.category);
     final stock = TextEditingController(text: qtyText(insumo.stock));
     final minStock = TextEditingController(text: qtyText(insumo.minStock));
+    String nutrText(double? v) => v == null ? '' : qtyText(v);
+    final nutrCalories = TextEditingController(text: nutrText(insumo.nutrition.calories));
+    final nutrProtein = TextEditingController(text: nutrText(insumo.nutrition.protein));
+    final nutrCarbs = TextEditingController(text: nutrText(insumo.nutrition.carbs));
+    final nutrSugars = TextEditingController(text: nutrText(insumo.nutrition.sugars));
+    final nutrFiber = TextEditingController(text: nutrText(insumo.nutrition.fiber));
+    final nutrFat = TextEditingController(text: nutrText(insumo.nutrition.fat));
+    final nutrSaturatedFat = TextEditingController(text: nutrText(insumo.nutrition.saturatedFat));
+    final nutrSodium = TextEditingController(text: nutrText(insumo.nutrition.sodiumMg));
 
     Widget field(String label, TextEditingController controller, {TextInputType? keyboard}) {
       return Padding(
@@ -606,6 +706,36 @@ class _HomePageState extends State<HomePage> {
                 field('Categoría', category),
                 field('Stock', stock, keyboard: const TextInputType.numberWithOptions(decimal: true)),
                 field('Stock mínimo', minStock, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 8, bottom: 4),
+                    child: Text('Información nutricional por 100 g/ml',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                if (!insumo.nutrition.hasData)
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text('Nutrición pendiente', style: TextStyle(color: c4)),
+                    ),
+                  ),
+                field('Calorías (kcal)', nutrCalories, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Proteína (g)', nutrProtein, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Carbohidratos (g)', nutrCarbs, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Azúcares (g)', nutrSugars, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Fibra (g)', nutrFiber, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Grasa total (g)', nutrFat, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Grasa saturada (g)', nutrSaturatedFat, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                field('Sodio (mg)', nutrSodium, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                if (insumo.nutrition.source.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Fuente: ${insumo.nutrition.source}',
+                        style: const TextStyle(color: c4, fontSize: 12)),
+                  ),
               ],
             ),
           ),
@@ -626,6 +756,33 @@ class _HomePageState extends State<HomePage> {
         insumo.category = category.text.trim();
         insumo.stock = asDouble(stock.text);
         insumo.minStock = asDouble(minStock.text);
+        final calories = asNullableDouble(nutrCalories.text);
+        final protein = asNullableDouble(nutrProtein.text);
+        final carbs = asNullableDouble(nutrCarbs.text);
+        final sugars = asNullableDouble(nutrSugars.text);
+        final fiber = asNullableDouble(nutrFiber.text);
+        final fat = asNullableDouble(nutrFat.text);
+        final saturatedFat = asNullableDouble(nutrSaturatedFat.text);
+        final sodiumMg = asNullableDouble(nutrSodium.text);
+        insumo.nutrition = Nutrition(
+          hasNutrition: calories != null || protein != null || carbs != null ||
+              sugars != null || fiber != null || fat != null ||
+              saturatedFat != null || sodiumMg != null,
+          calories: calories,
+          protein: protein,
+          carbs: carbs,
+          sugars: sugars,
+          fiber: fiber,
+          fat: fat,
+          saturatedFat: saturatedFat,
+          sodiumMg: sodiumMg,
+          cholesterolMg: insumo.nutrition.cholesterolMg,
+          servingQty: insumo.nutrition.servingQty,
+          servingUnit: insumo.nutrition.servingUnit,
+          pieceG: insumo.nutrition.pieceG,
+          vitamins: insumo.nutrition.vitamins,
+          source: insumo.nutrition.source,
+        );
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Insumo actualizado. Recetas recosteadas.'), backgroundColor: c5),
@@ -638,6 +795,14 @@ class _HomePageState extends State<HomePage> {
     category.dispose();
     stock.dispose();
     minStock.dispose();
+    nutrCalories.dispose();
+    nutrProtein.dispose();
+    nutrCarbs.dispose();
+    nutrSugars.dispose();
+    nutrFiber.dispose();
+    nutrFat.dispose();
+    nutrSaturatedFat.dispose();
+    nutrSodium.dispose();
   }
 
   Widget _insumos(AppData data) {
@@ -655,6 +820,10 @@ class _HomePageState extends State<HomePage> {
           return i.price > 0;
         case 'Stock bajo':
           return i.lowStock;
+        case 'Con nutrición':
+          return i.nutrition.hasData;
+        case 'Sin nutrición':
+          return !i.nutrition.hasData;
         default:
           return true;
       }
@@ -668,7 +837,7 @@ class _HomePageState extends State<HomePage> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: <String>['Todos', r'$0', 'Con precio', 'Stock bajo']
+            children: <String>['Todos', r'$0', 'Con precio', 'Stock bajo', 'Con nutrición', 'Sin nutrición']
                 .map((filter) => Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
@@ -708,6 +877,7 @@ class _HomePageState extends State<HomePage> {
                             if (insumo.supplier.isNotEmpty) insumo.supplier,
                             if (insumo.category.isNotEmpty) insumo.category,
                             'Stock ${qtyText(insumo.stock)}',
+                            insumo.nutrition.summary,
                           ].join(' · '),
                           style: const TextStyle(color: c4),
                         ),
